@@ -60,9 +60,10 @@ function home(){
   const n=pool().length;
   root().innerHTML=`<h1>Medications</h1>${viewTabs()}<p class="sub">${INTRO[view]}</p>
    <div class="mtop"><input type="text" id="mq" placeholder="Search by name, brand, class or category (e.g. Lasix, beta blocker, antidote)" value="${esc(q)}">
-   ${view==='main'?'<button class="p" id="chs">Choose medications</button>':''}${view==='ati'&&d.suffix?'<button id="suf">Drug class endings (ATI guide)</button>':''}</div>${body}
+   <button id="mrdrill" title="Study a few medications, then recall what each does">Recall drill</button>${view==='main'?'<button class="p" id="chs">Choose medications</button>':''}${view==='ati'&&d.suffix?'<button id="suf">Drug class endings (ATI guide)</button>':''}</div>${body}
    <p class="cnt" style="margin-top:14px">${FOOT[view](n)}</p>`;
   root().querySelectorAll('.vt').forEach(b=>b.onclick=()=>{view=b.dataset.v;choosing=false;home()});
+  const mrd=document.getElementById("mrdrill");if(mrd)mrd.onclick=()=>window.medRecall&&window.medRecall.open();
   const ch=document.getElementById('chs');if(ch)ch.onclick=()=>{choosing=true;q='';home()};
   const mq=document.getElementById('mq');mq.oninput=()=>{q=mq.value;const p=mq.selectionStart;home();const n=document.getElementById('mq');n.focus();n.setSelectionRange(p,p)};
   const suf=document.getElementById('suf');if(suf)suf.onclick=()=>window.gotoSlide(d.suffix.d,d.suffix.n);
@@ -174,6 +175,7 @@ function detail(i){
   const pq=document.getElementById('pq');if(pq)pq.onclick=()=>practice(m.q);
   wireHead(i);
 }
+window.medsHome=()=>{choosing=false;home()};window.medsPool=v=>{const d=D();if(!d)return[];return v==='main'?d.meds.filter(m=>loadSel().has(m.name)):v==='all'?d.meds:d.meds.filter(SRC[v]||(()=>false))};
 window.medsInit=()=>home();window.medsShow=()=>{};
 window.medsOpen=name=>{const d=D();if(!d)return;const m=d.meds.find(x=>x.name===name);if(!m)return;document.querySelector('[data-t=meds]').click();view='main';choosing=false;detail(m.i)};
 })();

@@ -4,6 +4,7 @@ const { parsePptx } = require('./lib/pptx');
 const { parsePdf } = require('./lib/pdf');
 const { Notes, CATEGORIES } = require('./lib/notes');
 const { coach } = require('./lib/coach');
+const medRecall = require('./lib/medrecall');
 const { Index } = require('./lib/search');
 const { ask, DEFAULT_DOMAINS, checkKey, setUsageHook } = require('./lib/ai');
 const { Usage } = require('./lib/usage');
@@ -156,6 +157,10 @@ ipcMain.handle('ai:ask', async (e, messages, extra, opts) => {
 });
 ipcMain.handle('coach:ask', async (e, payload) => {            // challenge mode: prompt for, then coach, the student's reasoning
   try { return { ok: true, text: await coach(payload, { key: getKey() }) }; }
+  catch (err) { return { ok: false, error: String(err.message || err) }; }
+});
+ipcMain.handle('meds:grade', async (e, payload) => {        // medication recall drill: grade what the student wrote from memory
+  try { return { ok: true, results: await medRecall.grade(payload, { key: getKey() }) }; }
   catch (err) { return { ok: false, error: String(err.message || err) }; }
 });
 ipcMain.handle('notes:list', () => NOTES().list());

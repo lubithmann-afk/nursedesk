@@ -330,3 +330,19 @@ console.log('all tests ran; calls',calls,'| top hit:',r[0].title);
  console.assert(HL.leaks('The correct answer is C.')&&HL.leaks('Option B is correct')&&HL.leaks('I would choose D')&&HL.leaks('C is the correct choice'),'answer-giving replies are caught');
  console.assert(!HL.leaks('Think about ABCs: which client has an airway or breathing problem?')&&!HL.leaks('Look at option B and ask what changed in the client.'),'coaching replies pass');
  console.log('hint tests ran')}
+{const LG=require('../renderer/medrecalllogic.js');const MR=require('../lib/medrecall.js');
+ const MD=JSON.parse(fs.readFileSync(path.join(__dirname,'..','data','meds.js'),'utf8').replace(/^window\.MEDS=/,'').replace(/;$/,''));
+ const ok=MD.meds.filter(LG.usable);console.assert(ok.length>300,'most medications have facts to drill');
+ const set=LG.pickMeds(ok,5,{});console.assert(set.length===5&&new Set(set.map(m=>m.name)).size===5,'a drill picks 5 different medications');
+ const ms=ok[0];const hist={};hist[ms.name]={n:2,c:0,last:0};let hits=0;for(let i=0;i<300;i++)if(LG.pickMeds(ok,5,hist).some(m=>m.name===ms.name))hits++;
+ console.assert(hits>300*5/ok.length*2,'medications missed last time are picked more often');
+ const f=LG.facts(MD.meds.find(m=>m.name==='fosinopril'));
+ console.assert(/ACE/i.test(f.cls+f.does.join(' '))&&f.watch.length>0,'study facts for fosinopril');
+ console.assert(LG.offlineGrade('It is an ACE inhibitor that lowers blood pressure and helps heart failure',f).score===2,'offline grader accepts a good answer');
+ console.assert(LG.offlineGrade('an antibiotic for ear infections',f).score===0&&LG.offlineGrade('',f).score===0,'offline grader marks wrong or blank answers as missed');
+ console.assert(JSON.stringify(LG.parseGrade('Sure! {"results":[{"i":0,"score":2,"got":"class","missed":""},{"i":1,"score":9,"got":"","missed":"use"}]}',2).map(x=>x.score))==='[2,2]','AI grades are read and clamped to 0-2');
+ console.assert(LG.parseGrade('not json',2)===null&&LG.parseGrade('{"results":[{"i":0,"score":1}]}',2)===null,'a bad or incomplete AI grade falls back');
+ const b=MR.build({items:[{name:'x',cls:'c',does:'d',watch:'w',nsg:'n',answer:'mine'}]});
+ console.assert(b.n===1&&/Student wrote: mine/.test(b.messages[0].content)&&/JSON only/.test(b.system)&&!/dose/i.test(b.messages[0].content),'grader prompt has the reference and the student answer');
+ let called=null;MR.grade({items:[{name:'x',answer:'a'}]},{key:'k',complete:async o=>{called=o;return '{"results":[{"i":0,"score":1,"got":"g","missed":"m"}]}'}}).then(r=>{console.assert(r[0].score===1&&called.maxTokens>=1000,'grade() returns parsed results')});
+ console.log('med recall tests ran')}
