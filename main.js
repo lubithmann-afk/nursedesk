@@ -173,21 +173,19 @@ ipcMain.handle('app:version', () => app.getVersion());
 let updState = { state: app.isPackaged ? 'idle' : 'dev' };
 function setUpd(s) { updState = s; try { if (win && !win.isDestroyed()) win.webContents.send('upd:status', s); } catch (e) {} }
 let au = null;
+let updSt = null, updLog = null, updLogFile = '';
 function initUpdater() {
   if (!app.isPackaged) return;
+  const upd = require('./lib/updater');
+  updLogFile = path.join(U(), 'updater.log'); updLog = upd.makeLogger(updLogFile);
   au = require('electron-updater').autoUpdater;
-  au.autoDownload = false; au.autoInstallOnAppQuit = true;
-  au.on('checking-for-update', () => setUpd({ state: 'checking' }));
-  au.on('update-available', i => setUpd({ state: 'available', version: i.version }));
-  au.on('update-not-available', () => setUpd({ state: 'current' }));
-  au.on('download-progress', p => setUpd({ state: 'downloading', percent: Math.round(p.percent || 0) }));
-  au.on('update-downloaded', i => setUpd({ state: 'ready', version: i.version }));
-  au.on('error', e => setUpd({ state: 'error', message: String((e && e.message) || e).slice(0, 200) }));
+  updSt = upd.configure(au, { setUpd, log: updLog, logFile: updLogFile });
+  updLog.info('updater ready, version', app.getVersion());
 }
 ipcMain.handle('upd:state', () => updState);
 ipcMain.handle('upd:check', async () => { if (au) { try { await au.checkForUpdates(); } catch (e) {} } return updState; });
-ipcMain.handle('upd:download', async () => { if (au) { try { setUpd({ state: 'downloading', percent: 0 }); await au.downloadUpdate(); } catch (e) {} } return updState; });
-ipcMain.handle('upd:install', () => { if (au) au.quitAndInstall(); });
+ipcMain.handle('upd:download', async () => { if (au) await require('./lib/updater').download(au, updSt, { setUpd, log: updLog, logFile: updLogFile }); return updState; });
+ipcMain.handle('upd:install', () => { if (au) require('./lib/updater').installNow(au, { app, windows: () => BrowserWindow.getAllWindows(), stopLocal: () => LOCAL().stop(), setUpd, log: updLog, logFile: updLogFile }); });
 ipcMain.handle('open:ext', (_, u) => { if (/^https:\/\//.test(u)) shell.openExternal(u); });
 
 function create() {

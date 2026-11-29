@@ -346,3 +346,20 @@ console.log('all tests ran; calls',calls,'| top hit:',r[0].title);
  console.assert(b.n===1&&/Student wrote: mine/.test(b.messages[0].content)&&/JSON only/.test(b.system)&&!/dose/i.test(b.messages[0].content),'grader prompt has the reference and the student answer');
  let called=null;MR.grade({items:[{name:'x',answer:'a'}]},{key:'k',complete:async o=>{called=o;return '{"results":[{"i":0,"score":1,"got":"g","missed":"m"}]}'}}).then(r=>{console.assert(r[0].score===1&&called.maxTokens>=1000,'grade() returns parsed results')});
  console.log('med recall tests ran')}
+{const U=require('../lib/updater.js');const EV=require('events');const os=require('os');
+ const au=new EV.EventEmitter();const states=[];const lf=path.join(os.tmpdir(),'nd-upd-test-'+process.pid+'.log');const log=U.makeLogger(lf);
+ const st=U.configure(au,{setUpd:s=>states.push(s),log,logFile:lf});
+ console.assert(au.disableDifferentialDownload===true&&au.autoDownload===false&&au.logger===log,'updater: full downloads, manual download, logging on');
+ au.emit('checking-for-update');au.emit('update-available',{version:'9.9.9'});au.emit('download-progress',{percent:41.6});
+ console.assert(states.at(-1).state==='downloading'&&states.at(-1).percent===42,'updater reports progress');
+ au.downloadUpdate=async()=>{throw new Error('sha512 checksum mismatch')};
+ U.download(au,st,{setUpd:s=>states.push(s),log,logFile:lf}).then(()=>{const e=states.at(-1);
+   console.assert(e.state==='error'&&e.phase==='download'&&/checksum/.test(e.message)&&e.log===lf,'a failed download says which step failed and where the log is');
+   console.assert(/checksum mismatch/.test(fs.readFileSync(lf,'utf8')),'a failed download is written to the log');
+   const order=[];const app={removeAllListeners:n=>order.push('rm:'+n)};
+   au.quitAndInstall=(a,b)=>order.push('install:'+a+','+b+',auto='+au.autoInstallOnAppQuit);
+   U.installNow(au,{app,windows:()=>[{destroy:()=>order.push('win')}],stopLocal:()=>order.push('stop'),setUpd:s=>states.push(s),log,logFile:lf});
+   setImmediate(()=>{console.assert(order.join('|')==='stop|rm:window-all-closed|win|install:false,true,auto=false','install: stop the built-in AI, close windows, then hand over to the installer once');
+     au.quitAndInstall=()=>{throw new Error('EPERM')};U.installNow(au,{app,windows:()=>[],setUpd:s=>states.push(s),log,logFile:lf});
+     setImmediate(()=>{console.assert(states.at(-1).phase==='install'&&/EPERM/.test(states.at(-1).message),'an install failure is reported');try{fs.unlinkSync(lf)}catch(e){}console.log('updater tests ran')})})});
+}
